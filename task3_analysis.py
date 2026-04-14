@@ -2,63 +2,56 @@ import pandas as pd
 import numpy as np
 
 def analyze_data():
-    # Step 1: Load cleaned data
-    df = pd.read_csv("data/cleaned_trends.csv")
+    # Step 1: Load data
+    df = pd.read_csv("data/trends_clean.csv")
 
-    print("📂 Data Loaded")
+    print(f"Loaded data: {df.shape}")
+
+    # First 5 rows
+    print("\nFirst 5 rows:")
     print(df.head())
 
-    # Step 2: Basic Info
-    print("\n📊 Dataset Info:")
-    print(df.info())
+    # Average values
+    avg_score = df["score"].mean()
+    avg_comments = df["num_comments"].mean()
 
-    # Step 3: Summary Statistics
-    print("\n📈 Summary Statistics:")
-    print(df.describe())
+    print(f"\nAverage score   : {int(avg_score)}")
+    print(f"Average comments: {int(avg_comments)}")
 
-    # Step 4: Category-wise count
-    print("\n📌 Stories per Category:")
-    print(df["category"].value_counts())
+    # -----------------------------
+    # Step 2: NumPy Analysis
+    # -----------------------------
+    scores = df["score"].values
 
-    # Step 5: Average score per category
-    print("\n⭐ Average Score per Category:")
-    avg_score = df.groupby("category")["score"].mean()
-    print(avg_score)
+    print("\n--- NumPy Stats ---")
+    print(f"Mean score   : {int(np.mean(scores))}")
+    print(f"Median score : {int(np.median(scores))}")
+    print(f"Std deviation: {int(np.std(scores))}")
+    print(f"Max score    : {np.max(scores)}")
+    print(f"Min score    : {np.min(scores)}")
 
-    # Step 6: Top 10 stories by score
-    print("\n🔥 Top 10 Stories:")
-    top10 = df.sort_values(by="score", ascending=False).head(10)
-    print(top10[["title", "category", "score"]])
+    # Category with most stories
+    category_counts = df["category"].value_counts()
+    top_category = category_counts.idxmax()
+    print(f"\nMost stories in: {top_category} ({category_counts.max()} stories)")
 
-    # Step 7: Correlation (NumPy concept)
-    print("\n🔗 Correlation between Score & Comments:")
-    correlation = np.corrcoef(df["score"], df["num_comments"])
-    print(correlation)
+    # Most commented story
+    max_comments_row = df.loc[df["num_comments"].idxmax()]
+    print(f"\nMost commented story: \"{max_comments_row['title']}\" — {max_comments_row['num_comments']} comments")
 
-    # Step 8: Most active authors
-    print("\n👤 Top Authors:")
-    top_authors = df["author"].value_counts().head(5)
-    print(top_authors)
+    # -----------------------------
+    # Step 3: Add New Columns
+    # -----------------------------
+    df["engagement"] = df["num_comments"] / (df["score"] + 1)
+    df["is_popular"] = df["score"] > avg_score
 
-    # Step 9: Best posting hour
-    df["collected_at"] = pd.to_datetime(df["collected_at"])
-    df["hour"] = df["collected_at"].dt.hour
+    # -----------------------------
+    # Step 4: Save CSV
+    # -----------------------------
+    output_file = "data/trends_analysed.csv"
+    df.to_csv(output_file, index=False)
 
-    print("\n⏰ Best Hour (Avg Score):")
-    best_hour = df.groupby("hour")["score"].mean().sort_values(ascending=False)
-    print(best_hour.head())
-
-    # Step 10: Save analysis results (optional)
-    summary = {
-        "total_stories": len(df),
-        "avg_score": df["score"].mean(),
-        "avg_comments": df["num_comments"].mean()
-    }
-
-    print("\n📊 Summary:")
-    print(summary)
-
-    return df
+    print(f"\nSaved to {output_file}")
 
 
 if __name__ == "__main__":

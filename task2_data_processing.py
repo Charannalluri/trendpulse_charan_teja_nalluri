@@ -2,56 +2,47 @@ import pandas as pd
 import os
 
 def process_data():
-    # Step 1: Find latest JSON file
+    # Step 1: Load latest JSON
     files = [f for f in os.listdir("data") if f.endswith(".json")]
     if not files:
-        print("❌ No JSON files found in data/")
+        print("❌ No JSON file found")
         return
 
     latest_file = sorted(files)[-1]
     filepath = os.path.join("data", latest_file)
 
-    print(f"📂 Loading file: {filepath}")
-
-    # Step 2: Load JSON
     df = pd.read_json(filepath)
 
-    print(f"Initial shape: {df.shape}")
+    print(f"Loaded {len(df)} stories from {filepath}")
 
-    # Step 3: Remove duplicates
+    # Step 2: Remove duplicates
     df = df.drop_duplicates(subset="post_id")
+    print(f"After removing duplicates: {len(df)}")
 
-    # Step 4: Handle missing values
-    df["score"] = df["score"].fillna(0)
-    df["num_comments"] = df["num_comments"].fillna(0)
-    df["author"] = df["author"].fillna("unknown")
+    # Step 3: Remove missing values
+    df = df.dropna(subset=["post_id", "title", "score"])
+    print(f"After removing nulls: {len(df)}")
 
-    # Step 5: Convert data types
+    # Step 4: Convert data types
     df["score"] = df["score"].astype(int)
-    df["num_comments"] = df["num_comments"].astype(int)
+    df["num_comments"] = df["num_comments"].fillna(0).astype(int)
 
-    # Step 6: Convert datetime
-    df["collected_at"] = pd.to_datetime(df["collected_at"])
+    # Step 5: Remove low-quality stories
+    df = df[df["score"] >= 5]
+    print(f"After removing low scores: {len(df)}")
 
-    # Step 7: Standardize text
-    df["category"] = df["category"].str.lower()
+    # Step 6: Clean text
     df["title"] = df["title"].str.strip()
 
-    # Step 8: Feature engineering (optional but good)
-    df["title_length"] = df["title"].apply(len)
-
-    print(f"After cleaning: {df.shape}")
-
-    # Step 9: Save CSV
-    os.makedirs("data", exist_ok=True)
-    output_file = "data/cleaned_trends.csv"
+    # Step 7: Save CSV
+    output_file = "data/trends_clean.csv"
     df.to_csv(output_file, index=False)
 
-    print(f"✅ Cleaned data saved to {output_file}")
+    print(f"\nSaved {len(df)} rows to {output_file}")
 
-    return df
-
+    # Step 8: Category summary
+    print("\nStories per category:")
+    print(df["category"].value_counts())
 
 if __name__ == "__main__":
-    df = process_data()
-    print(df.head())
+    process_data()

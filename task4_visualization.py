@@ -2,66 +2,86 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 
+def shorten_title(title):
+    return title[:50] + "..." if len(title) > 50 else title
+
 def visualize_data():
     # Step 1: Load data
-    df = pd.read_csv("data/cleaned_trends.csv")
+    df = pd.read_csv("data/trends_analysed.csv")
 
-    print("📂 Data loaded for visualization")
+    # Step 2: Create outputs folder
+    os.makedirs("outputs", exist_ok=True)
 
-    # Step 2: Create images folder
-    os.makedirs("images", exist_ok=True)
+    # -----------------------------
+    # Chart 1: Top 10 Stories
+    # -----------------------------
+    top10 = df.sort_values(by="score", ascending=False).head(10)
+    top10["short_title"] = top10["title"].apply(shorten_title)
 
-    # -------------------------------
-    # 1. Category Distribution
-    # -------------------------------
     plt.figure()
-    df["category"].value_counts().plot(kind="bar")
+    plt.barh(top10["short_title"], top10["score"])
+    plt.title("Top 10 Stories by Score")
+    plt.xlabel("Score")
+    plt.ylabel("Title")
+    plt.savefig("outputs/chart1_top_stories.png")
+    plt.close()
+
+    # -----------------------------
+    # Chart 2: Category Count
+    # -----------------------------
+    category_counts = df["category"].value_counts()
+
+    plt.figure()
+    category_counts.plot(kind="bar", color=["red", "blue", "green", "orange", "purple"])
     plt.title("Stories per Category")
     plt.xlabel("Category")
     plt.ylabel("Count")
-    plt.savefig("images/category_distribution.png")
+    plt.savefig("outputs/chart2_categories.png")
     plt.close()
 
-    # -------------------------------
-    # 2. Top 10 Stories by Score
-    # -------------------------------
-    top10 = df.sort_values(by="score", ascending=False).head(10)
-
+    # -----------------------------
+    # Chart 3: Scatter Plot
+    # -----------------------------
     plt.figure()
-    plt.barh(top10["title"], top10["score"])
-    plt.title("Top 10 Stories by Score")
-    plt.xlabel("Score")
-    plt.savefig("images/top10_stories.png")
-    plt.close()
 
-    # -------------------------------
-    # 3. Score vs Comments (Scatter)
-    # -------------------------------
-    plt.figure()
-    plt.scatter(df["num_comments"], df["score"])
+    popular = df[df["is_popular"] == True]
+    not_popular = df[df["is_popular"] == False]
+
+    plt.scatter(popular["score"], popular["num_comments"], label="Popular")
+    plt.scatter(not_popular["score"], not_popular["num_comments"], label="Not Popular")
+
     plt.title("Score vs Comments")
-    plt.xlabel("Number of Comments")
-    plt.ylabel("Score")
-    plt.savefig("images/score_vs_comments.png")
+    plt.xlabel("Score")
+    plt.ylabel("Comments")
+    plt.legend()
+
+    plt.savefig("outputs/chart3_scatter.png")
     plt.close()
 
-    # -------------------------------
-    # 4. Best Posting Hour
-    # -------------------------------
-    df["collected_at"] = pd.to_datetime(df["collected_at"])
-    df["hour"] = df["collected_at"].dt.hour
+    # -----------------------------
+    # Dashboard (Bonus)
+    # -----------------------------
+    fig, axs = plt.subplots(1, 3, figsize=(18, 5))
 
-    hourly_avg = df.groupby("hour")["score"].mean()
+    # Chart 1
+    axs[0].barh(top10["short_title"], top10["score"])
+    axs[0].set_title("Top Stories")
 
-    plt.figure()
-    plt.plot(hourly_avg.index, hourly_avg.values)
-    plt.title("Average Score by Hour")
-    plt.xlabel("Hour")
-    plt.ylabel("Average Score")
-    plt.savefig("images/best_hour.png")
+    # Chart 2
+    axs[1].bar(category_counts.index, category_counts.values)
+    axs[1].set_title("Categories")
+
+    # Chart 3
+    axs[2].scatter(popular["score"], popular["num_comments"], label="Popular")
+    axs[2].scatter(not_popular["score"], not_popular["num_comments"], label="Not Popular")
+    axs[2].set_title("Score vs Comments")
+
+    fig.suptitle("TrendPulse Dashboard")
+
+    plt.savefig("outputs/dashboard.png")
     plt.close()
 
-    print("✅ All visualizations saved in 'images/' folder")
+    print("✅ All charts saved in outputs/ folder")
 
 if __name__ == "__main__":
     visualize_data()
