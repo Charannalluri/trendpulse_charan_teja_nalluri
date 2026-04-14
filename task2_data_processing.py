@@ -1,31 +1,56 @@
 import pandas as pd
+import os
 
 def process_data():
-    df = pd.read_json("hackernews.json")
+    # Step 1: Find latest JSON file
+    files = [f for f in os.listdir("data") if f.endswith(".json")]
+    if not files:
+        print("❌ No JSON files found in data/")
+        return
 
-    # Handle missing values
-    df = df.dropna(subset=["title", "score"])
+    latest_file = sorted(files)[-1]
+    filepath = os.path.join("data", latest_file)
 
-    # Fix comments column
-    df["comments"] = df["comments"].fillna(0).astype(int)
+    print(f"📂 Loading file: {filepath}")
 
-    # Convert time
-    df["time"] = pd.to_datetime(df["time"], unit="s")
+    # Step 2: Load JSON
+    df = pd.read_json(filepath)
 
-    # Feature engineering
-    df["hour"] = df["time"].dt.hour
-    df["day"] = df["time"].dt.day_name()
+    print(f"Initial shape: {df.shape}")
+
+    # Step 3: Remove duplicates
+    df = df.drop_duplicates(subset="post_id")
+
+    # Step 4: Handle missing values
+    df["score"] = df["score"].fillna(0)
+    df["num_comments"] = df["num_comments"].fillna(0)
+    df["author"] = df["author"].fillna("unknown")
+
+    # Step 5: Convert data types
+    df["score"] = df["score"].astype(int)
+    df["num_comments"] = df["num_comments"].astype(int)
+
+    # Step 6: Convert datetime
+    df["collected_at"] = pd.to_datetime(df["collected_at"])
+
+    # Step 7: Standardize text
+    df["category"] = df["category"].str.lower()
+    df["title"] = df["title"].str.strip()
+
+    # Step 8: Feature engineering (optional but good)
     df["title_length"] = df["title"].apply(len)
 
-    # Remove duplicates
-    df = df.drop_duplicates()
+    print(f"After cleaning: {df.shape}")
 
-    # Save cleaned data
-    df.to_csv("cleaned_data.csv", index=False)
+    # Step 9: Save CSV
+    os.makedirs("data", exist_ok=True)
+    output_file = "data/cleaned_trends.csv"
+    df.to_csv(output_file, index=False)
 
-    print("✅ Cleaned data saved")
+    print(f"✅ Cleaned data saved to {output_file}")
 
     return df
+
 
 if __name__ == "__main__":
     df = process_data()

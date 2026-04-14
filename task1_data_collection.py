@@ -1,48 +1,86 @@
 import requests
 import time
 import json
-
+import os
+from datetime import datetime
 
 BASE_URL = "https://hacker-news.firebaseio.com/v0"
+HEADERS = {"User-Agent": "TrendPulse/1.0"}
 
-def get_top_story_ids():
-    url = f"{BASE_URL}/topstories.json"
-    response = requests.get(url)
-    response.raise_for_status()
-    return response.json()[:500] # Limit to 500
+# Category keywords
+categories = {
+    "technology": ["ai", "software", "tech", "code", "computer", "data", "cloud", "api", "gpu", "llm"],
+    "worldnews": ["war", "government", "country", "president", "election", "climate", "attack", "global"],
+    "sports": ["nfl", "nba", "fifa", "sport", "game", "team", "player", "league", "championship"],
+    "science": ["research", "study", "space", "physics", "biology", "discovery", "nasa", "genome"],
+    "entertainment": ["movie", "film", "music", "netflix", "game", "book", "show", "award", "streaming"]
+}
 
-def get_item(item_id):
-    url = f"{BASE_URL}/item/{item_id}.json"
-    response = requests.get(url)
-    if response.status_code == 200:
-        return response.json()
+def get_category(title):
+    title = title.lower()
+    for category, keywords in categories.items():
+        for word in keywords:
+            if word in title:
+                return category
     return None
 
-def fetch_top_stories():
-    story_ids = get_top_story_ids()
-    stories = []
+def fetch_data():
+    # Get top story IDs
+    url = f"{BASE_URL}/topstories.json"
+    ids = requests.get(url, headers=HEADERS).json()[:500]
 
-    for i, sid in enumerate(story_ids):
-        data = get_item(sid)
-        if data:
-            stories.append({
-                "id": data.get("id"),
-                "title": data.get("title"),
-                "by": data.get("by"),
-                "score": data.get("score"),
-                "url": data.get("url"),
-                "time": data.get("time"),
-                "comments": data.get("descendants")
-            })
+    results = []
+    category_count = {cat: 0 for cat in categories}
 
-        print(f"Fetched{i+1}/{len(story_ids)}")
+    for cat in categories:
+        print(f"Processing category: {cat}")
 
-    return stories
+        for sid in ids:
+            if category_count[cat] >= 25:
+                break
 
-stories = fetch_top_stories()
+            try:
+                item_url = f"{BASE_URL}/item/{sid}.json"
+                res = requests.get(item_url, headers=HEADERS)
 
-# save ti JSON file
-with open("hackernews.json","w") as f:
-    json.dump(stories, f, indent=4)
+                if res.status_code != 200:
+                    print(f"Failed ID {sid}")
+                    continue
 
-print(" JSON file created successfully!")
+                data = res.json()
+                if not data or "title" not in data:
+                    continue
+
+                story_cat = get_category(data["title"])
+
+                if story_cat == cat:
+                    results.append({
+                        "post_id": data.get("id"),
+                        "title": data.get("title"),
+                        "category": cat,
+                        "score": data.get("score", 0),
+                        "num_comments": data.get("descendants", 0),
+                        "author": data.get("by"),
+                        "collected_at": datetime.now().isoformat()
+                    })
+
+                    category_count[cat] += 1
+
+            except Exception as e:
+                print(f"Error fetching {sid}: {e}")
+
+        time.sleep(2)  # per category
+
+    return results
+
+if __name__ == "__main__":
+    os.makedirs("data", exist_ok=True)
+
+    stories = fetch_data()
+
+    filename = f"data/trends_{datetime.now().strftime('%Y%m%d')}.json"
+
+    with open(filename, "w") as f:
+        json.dump(stories, f, indent=4)
+
+    print(f"✅ Collected {len(stories)} stories. Saved to {filename}")
