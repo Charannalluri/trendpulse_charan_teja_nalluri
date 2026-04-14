@@ -1,0 +1,1 @@
+# trendpulse_charan_teja_nalluri
